@@ -1939,6 +1939,16 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 /* ---------- esigenza operativa: strutture dati ---------- */
 const GIORNI = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+/* capitalizza la prima lettera di ogni parola, lasciando intatto il resto
+   (così "marco rossi" → "Marco Rossi" e "hotel alpenrose s.r.l." → "Hotel Alpenrose S.r.l.").
+   Pensato per i campi "nome": si digita in minuscolo e le iniziali si maiuscolano da sole. */
+const capIniz = s => {
+  try {
+    return String(s == null ? "" : s).replace(/(^|[\s'’\-\/])([\p{L}])/gu, (m, sep, ch) => sep + ch.toLocaleUpperCase("it"));
+  } catch (e) {
+    return String(s == null ? "" : s).replace(/(^|[\s'\-\/])([a-zà-ÿ])/g, (m, sep, ch) => sep + ch.toUpperCase());
+  }
+};
 
 /* ---------- servizi in-house per i collaboratori ---------- */
 const SERVIZI = [{
@@ -3815,8 +3825,12 @@ function ModuloAzienda({
   }, "Ragione sociale *"), /*#__PURE__*/React.createElement("input", {
     id: "rs",
     value: dati.ragioneSociale,
+    autoCapitalize: "words",
     onChange: e => agg({
       ragioneSociale: e.target.value
+    }),
+    onBlur: e => agg({
+      ragioneSociale: capIniz(e.target.value)
     }),
     placeholder: "Es. Alpina Ospitalità S.r.l."
   }), tentato && nomeMancante && /*#__PURE__*/React.createElement("span", {
@@ -3916,8 +3930,12 @@ function ModuloAzienda({
   }, /*#__PURE__*/React.createElement("label", null, "Indirizzo"), /*#__PURE__*/React.createElement("input", {
     value: s.indirizzo,
     placeholder: "Via e numero civico",
+    autoCapitalize: "words",
     onChange: e => aggRiga("sedi", i, {
       indirizzo: e.target.value
+    }),
+    onBlur: e => aggRiga("sedi", i, {
+      indirizzo: capIniz(e.target.value)
     })
   })), /*#__PURE__*/React.createElement("div", {
     className: "gc-campo"
@@ -3932,8 +3950,12 @@ function ModuloAzienda({
     className: "gc-campo"
   }, /*#__PURE__*/React.createElement("label", null, "Comune"), /*#__PURE__*/React.createElement("input", {
     value: s.comune,
+    autoCapitalize: "words",
     onChange: e => aggRiga("sedi", i, {
       comune: e.target.value
+    }),
+    onBlur: e => aggRiga("sedi", i, {
+      comune: capIniz(e.target.value)
     })
   })), /*#__PURE__*/React.createElement("div", {
     className: "gc-campo"
@@ -5605,8 +5627,12 @@ function ModuloOperativo({
   }, /*#__PURE__*/React.createElement("label", null, "Nome del reparto"), /*#__PURE__*/React.createElement("input", {
     value: rep.nome,
     placeholder: "Es. Ricevimento, Piani, Ristorante",
+    autoCapitalize: "words",
     onChange: e => aggReparto(ri, {
       nome: e.target.value
+    }),
+    onBlur: e => aggReparto(ri, {
+      nome: capIniz(e.target.value)
     })
   })), /*#__PURE__*/React.createElement("div", {
     className: "gc-campo"
@@ -5640,8 +5666,12 @@ function ModuloOperativo({
   }, /*#__PURE__*/React.createElement("label", null, "Gruppo di mansioni"), /*#__PURE__*/React.createElement("input", {
     value: m.nome,
     placeholder: "Es. Receptionist",
+    autoCapitalize: "words",
     onChange: e => aggMansione(ri, mi, {
       nome: e.target.value
+    }),
+    onBlur: e => aggMansione(ri, mi, {
+      nome: capIniz(e.target.value)
     })
   })), /*#__PURE__*/React.createElement("div", {
     className: "gc-campo"
@@ -5696,8 +5726,12 @@ function ModuloOperativo({
   }, /*#__PURE__*/React.createElement("label", null, "Nome del turno"), /*#__PURE__*/React.createElement("input", {
     value: t.nome,
     placeholder: "Es. Mattina",
+    autoCapitalize: "words",
     onChange: e => aggTurno(ri, mi, ti, {
       nome: e.target.value
+    }),
+    onBlur: e => aggTurno(ri, mi, ti, {
+      nome: capIniz(e.target.value)
     })
   })), /*#__PURE__*/React.createElement("div", {
     className: "gc-campo"
@@ -8244,15 +8278,23 @@ function ModuloAnagraficaCollab({
     className: "gc-campo"
   }, /*#__PURE__*/React.createElement("label", null, "Nome"), /*#__PURE__*/React.createElement("input", {
     value: d.nome,
+    autoCapitalize: "words",
     onChange: e => agg({
       nome: e.target.value
+    }),
+    onBlur: e => agg({
+      nome: capIniz(e.target.value)
     })
   })), /*#__PURE__*/React.createElement("div", {
     className: "gc-campo"
   }, /*#__PURE__*/React.createElement("label", null, "Cognome"), /*#__PURE__*/React.createElement("input", {
     value: d.cognome,
+    autoCapitalize: "words",
     onChange: e => agg({
       cognome: e.target.value
+    }),
+    onBlur: e => agg({
+      cognome: capIniz(e.target.value)
     })
   }), tentato && cognomeMancante && /*#__PURE__*/React.createElement("span", {
     className: "gc-avviso"
@@ -8268,8 +8310,12 @@ function ModuloAnagraficaCollab({
     className: "gc-campo"
   }, /*#__PURE__*/React.createElement("label", null, "Luogo di nascita"), /*#__PURE__*/React.createElement("input", {
     value: d.luogoNascita,
+    autoCapitalize: "words",
     onChange: e => agg({
       luogoNascita: e.target.value
+    }),
+    onBlur: e => agg({
+      luogoNascita: capIniz(e.target.value)
     })
   })), /*#__PURE__*/React.createElement("div", {
     className: "gc-campo"
@@ -8283,8 +8329,12 @@ function ModuloAnagraficaCollab({
     className: "gc-campo"
   }, /*#__PURE__*/React.createElement("label", null, "Cittadinanza"), /*#__PURE__*/React.createElement("input", {
     value: d.cittadinanza,
+    autoCapitalize: "words",
     onChange: e => agg({
       cittadinanza: e.target.value
+    }),
+    onBlur: e => agg({
+      cittadinanza: capIniz(e.target.value)
     })
   })))), /*#__PURE__*/React.createElement("section", {
     className: "gc-sezione"
@@ -8296,8 +8346,12 @@ function ModuloAnagraficaCollab({
     className: "gc-campo largo"
   }, /*#__PURE__*/React.createElement("label", null, "Indirizzo"), /*#__PURE__*/React.createElement("input", {
     value: d.indirizzo,
+    autoCapitalize: "words",
     onChange: e => agg({
       indirizzo: e.target.value
+    }),
+    onBlur: e => agg({
+      indirizzo: capIniz(e.target.value)
     })
   })), /*#__PURE__*/React.createElement("div", {
     className: "gc-campo"
@@ -8312,8 +8366,12 @@ function ModuloAnagraficaCollab({
     className: "gc-campo"
   }, /*#__PURE__*/React.createElement("label", null, "Comune"), /*#__PURE__*/React.createElement("input", {
     value: d.comune,
+    autoCapitalize: "words",
     onChange: e => agg({
       comune: e.target.value
+    }),
+    onBlur: e => agg({
+      comune: capIniz(e.target.value)
     })
   })), /*#__PURE__*/React.createElement("div", {
     className: "gc-campo"
@@ -8748,8 +8806,12 @@ function ModuloCandidatura({
   }, /*#__PURE__*/React.createElement("label", null, "Mansione desiderata"), /*#__PURE__*/React.createElement("input", {
     value: ca.mansioneDesiderata,
     placeholder: "Es. Receptionist",
+    autoCapitalize: "words",
     onChange: e => agg({
       mansioneDesiderata: e.target.value
+    }),
+    onBlur: e => agg({
+      mansioneDesiderata: capIniz(e.target.value)
     })
   })), /*#__PURE__*/React.createElement("div", {
     className: "gc-campo"
