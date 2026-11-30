@@ -498,6 +498,18 @@ html, body { margin: 0; padding: 0; }
 .gc-riaddebito .scambi .incassa { color: var(--pino); font-family: var(--dati); font-weight: 600; }
 .gc-riaddebito .scambi .paga { color: var(--mattone); font-family: var(--dati); font-weight: 600; }
 .gc-riaddebito .nota { font-size: 12px; color: var(--grigio); margin: 0; }
+/* collaboratori non in elenco nel consuntivo (trasparenza esclusioni) */
+.gc-esclusi { border: 1px solid var(--linea); border-left: 3px solid var(--ocra, #c99a3a); border-radius: 12px; padding: 14px 16px; margin-top: 18px; background: var(--bianco); }
+.gc-esclusi-tit { display: flex; align-items: center; gap: 7px; font-family: var(--dati); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--pino); margin-bottom: 8px; }
+.gc-esclusi-tit span { color: var(--grigio); }
+.gc-esclusi-intro { font-size: 13px; color: var(--inchiostro); margin: 0 0 10px; }
+.gc-esclusi-lista { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.gc-esclusi-lista li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--linea); }
+.gc-esclusi-lista li:last-child { border-bottom: none; }
+.gc-esclusi-lista .nome { font-weight: 600; color: var(--inchiostro); min-width: 160px; }
+.gc-esclusi-lista .motivo { font-size: 12.5px; color: var(--grigio); }
+.gc-esclusi-lista .motivo.att { color: var(--mattone); }
+.gc-esclusi-aiuto { font-size: 12px; color: var(--grigio); margin: 0; }
 /* riposo lavorato (straordinario da pagare) */
 .gc-riposolav-tag { display: inline-flex; align-items: center; background: var(--mattone); color: #fff; font-family: var(--dati); font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em; padding: 2px 8px; border-radius: 999px; margin-left: 8px; white-space: nowrap; }
 .gc-riposolav-banner { display: flex; align-items: flex-start; gap: 10px; background: #FBEEEB; border: 1px solid #E3B7AC; border-left: 4px solid var(--mattone); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; font-size: 14px; color: var(--mattone); }
@@ -11166,6 +11178,34 @@ function ModuloEconomia({
     if (co.dataInizio && co.dataInizio > ultimo) return false;
     return true;
   }) : [];
+  const collabMeseIds = new Set(collabMese.map(c => c.id));
+
+  /* Trasparenza: collaboratori legati a questa casa ma NON presenti in tabella,
+     con il motivo (candidato, contratto fuori mese, oppure contratto in un'altra
+     casa pur lavorando qui). Serve a capire a colpo d'occhio perché un nome manca. */
+  const esclusiAzienda = !azienda ? [] : collaboratori.filter(c => {
+    const co = c.contratto;
+    const contrattoQui = co.aziendaId === aziendaId;
+    const lavoraQui = !contrattoQui && (co.ripartizione || []).some(r => r.aziendaId === aziendaId);
+    if (c.stato === "candidato") return contrattoQui; // candidato già indirizzato a questa casa
+    if (contrattoQui) return !collabMeseIds.has(c.id);
+    return lavoraQui;
+  }).map(c => {
+    const co = c.contratto;
+    let motivo;
+    if (c.stato === "candidato") motivo = "ancora candidato, non ancora assunto: convertilo in «assunto» (scheda del collaboratore) per includerlo nel consuntivo";else if (co.aziendaId !== aziendaId) {
+      const altra = (aziendaById(aziende, co.aziendaId) || {}).ragioneSociale;
+      motivo = altra ? "lavora qui, ma il contratto e il cedolino sono presso " + altra + " (vedi il riaddebito per casa)" : "lavora qui, ma nel contratto non è indicata la casa del cedolino";
+    } else if (co.dataFine && co.dataFine < primo) motivo = "rapporto terminato il " + dataIt(co.dataFine) + ", prima del mese selezionato";else if (co.dataInizio && co.dataInizio > ultimo) motivo = "contratto in partenza il " + dataIt(co.dataInizio) + ", dopo il mese selezionato";else if (c.stato === "cessato") motivo = "collaboratore cessato";else motivo = "non attivo nel mese selezionato";
+    return {
+      c,
+      motivo
+    };
+  }).sort((a, b) => nomeCompleto(a.c).localeCompare(nomeCompleto(b.c), "it"));
+
+  /* collaboratori assunti/cessati senza alcuna casa contrattuale: non compaiono
+     in nessun consuntivo finché non si assegna l'azienda nel contratto. */
+  const senzaAzienda = collaboratori.filter(c => c.stato !== "candidato" && !c.contratto.aziendaId).sort((a, b) => nomeCompleto(a).localeCompare(nomeCompleto(b), "it"));
   const repartiAz = azienda && azienda.operativo && azienda.operativo.reparti || [];
   const repartoDi = c => {
     const a = (c.contratto.assegnazioni || [])[0] || {};
@@ -12197,7 +12237,34 @@ function ModuloEconomia({
     style: {
       marginTop: 8
     }
-  }, "Il totale «Da pagare» (prima colonna) è la somma di ", /*#__PURE__*/React.createElement("b", null, "Stipendio + Straordinari + Premio + Mance"), ", meno ", /*#__PURE__*/React.createElement("b", null, "Trattenute"), " (costi non inclusi nello stipendio: affitto, pasti, ecc.), più o meno le ", /*#__PURE__*/React.createElement("b", null, "Rettifiche straordinarie"), " (es. assenza ingiustificata, ferie non pagate), meno gli ", /*#__PURE__*/React.createElement("b", null, "Acconti"), ". Questo importo deve ", /*#__PURE__*/React.createElement("b", null, "corrispondere a quello riconosciuto sul cedolino"), ": inserendo il cedolino, lo scarto viene evidenziato sotto. Rettifiche, ore extra e premio si inseriscono aprendo la riga del collaboratore. I contributi non compaiono per collaboratore: sono solo una stima generale nel riquadro «Stima costo del personale» qui sopra; il calcolo effettivo spetta al consulente del lavoro."), /*#__PURE__*/React.createElement("section", {
+  }, "Il totale «Da pagare» (prima colonna) è la somma di ", /*#__PURE__*/React.createElement("b", null, "Stipendio + Straordinari + Premio + Mance"), ", meno ", /*#__PURE__*/React.createElement("b", null, "Trattenute"), " (costi non inclusi nello stipendio: affitto, pasti, ecc.), più o meno le ", /*#__PURE__*/React.createElement("b", null, "Rettifiche straordinarie"), " (es. assenza ingiustificata, ferie non pagate), meno gli ", /*#__PURE__*/React.createElement("b", null, "Acconti"), ". Questo importo deve ", /*#__PURE__*/React.createElement("b", null, "corrispondere a quello riconosciuto sul cedolino"), ": inserendo il cedolino, lo scarto viene evidenziato sotto. Rettifiche, ore extra e premio si inseriscono aprendo la riga del collaboratore. I contributi non compaiono per collaboratore: sono solo una stima generale nel riquadro «Stima costo del personale» qui sopra; il calcolo effettivo spetta al consulente del lavoro."), (esclusiAzienda.length > 0 || senzaAzienda.length > 0) && /*#__PURE__*/React.createElement("div", {
+    className: "gc-esclusi"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "gc-esclusi-tit"
+  }, /*#__PURE__*/React.createElement(Users, {
+    size: 15
+  }), " Collaboratori non in elenco ", /*#__PURE__*/React.createElement("span", null, "(", esclusiAzienda.length + senzaAzienda.length, ")")), /*#__PURE__*/React.createElement("p", {
+    className: "gc-esclusi-intro"
+  }, "In tabella compaiono solo i collaboratori con ", /*#__PURE__*/React.createElement("b", null, "contratto presso ", azienda.ragioneSociale), ", non candidati e con rapporto attivo nel mese selezionato. Ecco chi resta fuori e perché:"), /*#__PURE__*/React.createElement("ul", {
+    className: "gc-esclusi-lista"
+  }, esclusiAzienda.map(({
+    c,
+    motivo
+  }) => /*#__PURE__*/React.createElement("li", {
+    key: c.id
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "nome"
+  }, nomeCompleto(c)), /*#__PURE__*/React.createElement("span", {
+    className: "motivo"
+  }, motivo))), senzaAzienda.map(c => /*#__PURE__*/React.createElement("li", {
+    key: c.id
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "nome"
+  }, nomeCompleto(c)), /*#__PURE__*/React.createElement("span", {
+    className: "motivo att"
+  }, "nessuna casa indicata nel contratto: non apparirà in nessun consuntivo finché non la assegni (scheda Contratto → Azienda)")))), /*#__PURE__*/React.createElement("p", {
+    className: "gc-esclusi-aiuto"
+  }, "Se un nome dovrebbe essere qui in tabella: controlla che nel suo ", /*#__PURE__*/React.createElement("b", null, "contratto"), " sia selezionata la casa giusta, che lo stato sia ", /*#__PURE__*/React.createElement("b", null, "assunto"), " (non candidato) e che le date di inizio/fine comprendano il mese. Chi lavora qui ma ha il cedolino in un'altra casa rientra nel ", /*#__PURE__*/React.createElement("b", null, "riaddebito per casa"), " qui sopra, non nella tabella dei cedolini.")), /*#__PURE__*/React.createElement("section", {
     className: "gc-sezione",
     style: {
       marginTop: 26
