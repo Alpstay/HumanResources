@@ -1961,6 +1961,9 @@ const SERVIZI = [{
   chiave: "auto",
   nome: "Auto di servizio"
 }, {
+  chiave: "parcheggio",
+  nome: "Parcheggio"
+}, {
   chiave: "bus",
   nome: "Tessere bus"
 }, {
@@ -1973,6 +1976,10 @@ const SERVIZI = [{
   chiave: "spaccio",
   nome: "Spaccio"
 }];
+/* Bonus che si possono concedere nel contratto anche senza averli attivati
+   nell'anagrafica azienda: sono assegnazioni individuali (alloggio, posto auto)
+   con relativo valore/addebito gratuito o a pagamento. */
+const BONUS_SEMPRE = ["alloggi", "parcheggio"];
 const CAPI_LAVORO = ["Grembiule", "Maglietta", "Camicetta", "Giacca", "Pantalone", "Gilet", "Giacca invernale", "Cappello", "Berretto"];
 const nuoviServizi = () => ({
   mensa: {
@@ -1990,6 +1997,12 @@ const nuoviServizi = () => ({
   auto: {
     attivo: false,
     mezzi: [],
+    costoMese: "",
+    nota: ""
+  },
+  parcheggio: {
+    attivo: false,
+    posti: "",
     costoMese: "",
     nota: ""
   },
@@ -2073,6 +2086,12 @@ const riepilogoServizio = (chiave, st) => {
     const mezzi = (st.mezzi || []).filter(m => m.descrizione || m.targa);
     const parti = [];
     if (mezzi.length) parti.push(`${mezzi.length} ${mezzi.length === 1 ? "mezzo" : "mezzi"}`);
+    if (st.costoMese !== "" && st.costoMese != null) parti.push(`${euro(st.costoMese)} / mese`);
+    return parti.join(" · ");
+  }
+  if (chiave === "parcheggio") {
+    const parti = [];
+    if (st.posti !== "" && st.posti != null) parti.push(`${st.posti} ${Number(st.posti) === 1 ? "posto auto" : "posti auto"}`);
     if (st.costoMese !== "" && st.costoMese != null) parti.push(`${euro(st.costoMese)} / mese`);
     return parti.join(" · ");
   }
@@ -3120,10 +3139,20 @@ const WashingMachine = p => /*#__PURE__*/React.createElement(Icona, p, /*#__PURE
 }), /*#__PURE__*/React.createElement("path", {
   d: "M12 18a2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5"
 }));
+const SquareParking = p => /*#__PURE__*/React.createElement(Icona, p, /*#__PURE__*/React.createElement("rect", {
+  width: "18",
+  height: "18",
+  x: "3",
+  y: "3",
+  rx: "2"
+}), /*#__PURE__*/React.createElement("path", {
+  d: "M9 17V7h4a3 3 0 0 1 0 6H9"
+}));
 const IconaServizio = {
   mensa: Utensils,
   alloggi: BedDouble,
   auto: Car,
+  parcheggio: SquareParking,
   bus: Bus,
   lavanderia: WashingMachine,
   abbigliamento: Shirt,
@@ -4250,7 +4279,41 @@ function ModuloAzienda({
       onChange: e => aggServizio("auto", {
         nota: e.target.value
       })
-    })))), s.chiave === "bus" && /*#__PURE__*/React.createElement("div", {
+    })))), s.chiave === "parcheggio" && /*#__PURE__*/React.createElement("div", {
+      className: "gc-riga-din",
+      style: {
+        marginBottom: 0
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "gc-campo"
+    }, /*#__PURE__*/React.createElement("label", null, "Posti auto disponibili"), /*#__PURE__*/React.createElement("input", {
+      type: "number",
+      min: "0",
+      step: "1",
+      value: stato.posti,
+      onChange: e => aggServizio("parcheggio", {
+        posti: e.target.value
+      })
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "gc-campo"
+    }, /*#__PURE__*/React.createElement("label", null, "Valore mensile posto (€)"), /*#__PURE__*/React.createElement("input", {
+      type: "number",
+      min: "0",
+      step: "0.01",
+      value: stato.costoMese,
+      placeholder: "Es. 40",
+      onChange: e => aggServizio("parcheggio", {
+        costoMese: e.target.value
+      })
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "gc-campo"
+    }, /*#__PURE__*/React.createElement("label", null, "Note"), /*#__PURE__*/React.createElement("input", {
+      value: stato.nota,
+      placeholder: "Es. garage coperto, posto assegnato",
+      onChange: e => aggServizio("parcheggio", {
+        nota: e.target.value
+      })
+    }))), s.chiave === "bus" && /*#__PURE__*/React.createElement("div", {
       className: "gc-riga-din gc-riga-bus",
       style: {
         marginBottom: 0
@@ -5830,7 +5893,8 @@ const bonusConcessiVuoti = () => Object.fromEntries(SERVIZI.map(s => [s.chiave, 
   riferimentoId: "",
   cauzione: false,
   importoCauzione: "",
-  numeroTessera: ""
+  numeroTessera: "",
+  posto: ""
 }]));
 const nuovaAssegnazione = () => ({
   id: uid(),
@@ -6186,6 +6250,7 @@ const valoreBonusAzienda = (azienda, chiave, riferimentoId) => {
   if (chiave === "mensa") return s.costoMese !== "" ? Number(s.costoMese) : null;
   if (chiave === "bus") return s.costoMese !== "" ? Number(s.costoMese) : null;
   if (chiave === "auto") return s.costoMese !== "" ? Number(s.costoMese) : null;
+  if (chiave === "parcheggio") return s.costoMese !== "" ? Number(s.costoMese) : null;
   if (chiave === "alloggi") {
     const u = (s.unita || []).find(x => x.id === riferimentoId);
     return u && u.costoMercato !== "" ? Number(u.costoMercato) : null;
@@ -7109,6 +7174,7 @@ function propostaHtml(c, azienda) {
     const rif = rifBonus(s.chiave, b.riferimentoId);
     const parti = [];
     if (rif) parti.push(rif);
+    if (s.chiave === "parcheggio" && b.posto) parti.push(b.posto);
     if (b.aPagamento) parti.push("a carico del collaboratore" + (b.importo ? " " + euro(b.importo) + "/mese" : valore ? " " + euro(valore) + "/mese" : ""));else parti.push("gratuito" + (valore ? " (valore " + euro(valore) + "/mese)" : ""));
     if (b.cauzione) parti.push("cauzione " + (b.importoCauzione ? euro(b.importoCauzione) : "sì"));
     return "<li><b>" + E(s.nome) + "</b>: " + E(parti.join(" · ")) + "</li>";
@@ -8961,7 +9027,7 @@ function ModuloContratto({
   const [co, setCo] = useState(iniziale.contratto);
   const azienda = aziendaById(aziende, co.aziendaId);
   const reparti = azienda && azienda.operativo ? azienda.operativo.reparti : [];
-  const attivi = serviziAttiviKeys(azienda);
+  const attivi = !azienda ? [] : SERVIZI.filter(s => BONUS_SEMPRE.includes(s.chiave) || azienda.servizi && azienda.servizi[s.chiave] && azienda.servizi[s.chiave].attivo);
   const agg = patch => setCo(x => ({
     ...x,
     ...patch
@@ -9474,7 +9540,7 @@ function ModuloContratto({
       onChange: e => impostaRiferimento(s.chiave, e.target.value)
     }, /*#__PURE__*/React.createElement("option", {
       value: ""
-    }, "Da assegnare"), (serv.unita || []).map(u => /*#__PURE__*/React.createElement("option", {
+    }, "Da assegnare"), (serv && serv.unita || []).map(u => /*#__PURE__*/React.createElement("option", {
       key: u.id,
       value: u.id
     }, (u.locazione || "Alloggio") + (u.stanza ? " · stanza " + u.stanza : ""))))), s.chiave === "auto" && /*#__PURE__*/React.createElement("div", {
@@ -9484,10 +9550,18 @@ function ModuloContratto({
       onChange: e => impostaRiferimento(s.chiave, e.target.value)
     }, /*#__PURE__*/React.createElement("option", {
       value: ""
-    }, "Da assegnare"), (serv.mezzi || []).map(m => /*#__PURE__*/React.createElement("option", {
+    }, "Da assegnare"), (serv && serv.mezzi || []).map(m => /*#__PURE__*/React.createElement("option", {
       key: m.id,
       value: m.id
-    }, m.descrizione || "Mezzo", m.targa ? " · " + m.targa : ""))))), s.chiave === "abbigliamento" && /*#__PURE__*/React.createElement("div", {
+    }, m.descrizione || "Mezzo", m.targa ? " · " + m.targa : "")))), s.chiave === "parcheggio" && /*#__PURE__*/React.createElement("div", {
+      className: "gc-campo"
+    }, /*#__PURE__*/React.createElement("label", null, "Posto / zona (opzionale)"), /*#__PURE__*/React.createElement("input", {
+      value: b.posto || "",
+      placeholder: "Es. posto n° 5, garage coperto",
+      onChange: e => aggBonus(s.chiave, {
+        posto: e.target.value
+      })
+    }))), s.chiave === "abbigliamento" && /*#__PURE__*/React.createElement("div", {
       style: {
         marginTop: 10
       }
@@ -12387,7 +12461,7 @@ function ModuloAttrezzi({
   });
   const buoniAz = (buoni || []).filter(b => b.aziendaId === aziendaId).sort((a, b) => (b.data || "").localeCompare(a.data || ""));
   const totaleBuoni = buoniAz.reduce((t, b) => t + (Number(b.valore) || 0), 0);
-  const serviziAttivi = SERVIZI.filter(s => serv[s.chiave] && serv[s.chiave].attivo);
+  const serviziAttivi = SERVIZI.filter(s => BONUS_SEMPRE.includes(s.chiave) || serv[s.chiave] && serv[s.chiave].attivo);
   const rifDi = chiave => chiave === "alloggi" ? (serv.alloggi && serv.alloggi.unita || []).filter(u => u.locazione || u.stanza).map(u => ({
     id: u.id,
     nome: [u.locazione, u.stanza].filter(Boolean).join(" · ") || "unità"
