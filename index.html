@@ -3727,7 +3727,8 @@ function ModuloAzienda({
   iniziale,
   onSalva,
   onAnnulla,
-  salvataggio
+  salvataggio,
+  aziende = []
 }) {
   const [dati, setDati] = useState({
     ...iniziale,
@@ -3747,6 +3748,7 @@ function ModuloAzienda({
     servizi: normalizzaServizi(iniziale.servizi)
   });
   const [tentato, setTentato] = useState(false);
+  const [copiaAlloggiDaId, setCopiaAlloggiDaId] = useState("");
   const agg = patch => setDati(d => ({
     ...d,
     ...patch
@@ -3801,6 +3803,31 @@ function ModuloAzienda({
       }
     }
   }));
+
+  /* aziende diverse da questa che hanno almeno un alloggio censito */
+  const aziendeConAlloggi = (aziende || []).filter(a => a.id !== dati.id && a.servizi && a.servizi.alloggi && (a.servizi.alloggi.unita || []).length > 0);
+  /* copia qui l'elenco alloggi (stessa descrizione) da un'altra azienda,
+     rigenerando gli id per non collidere con eventuali unità già presenti */
+  const copiaAlloggiDaAzienda = aziendaId => {
+    const src = (aziende || []).find(a => a.id === aziendaId);
+    const unitaSrc = src && src.servizi && src.servizi.alloggi && src.servizi.alloggi.unita || [];
+    if (!unitaSrc.length) return;
+    const copie = unitaSrc.map(u => ({
+      ...u,
+      id: uid()
+    }));
+    setDati(d => ({
+      ...d,
+      servizi: {
+        ...d.servizi,
+        alloggi: {
+          ...d.servizi.alloggi,
+          attivo: true,
+          unita: [...(d.servizi.alloggi.unita || []), ...copie]
+        }
+      }
+    }));
+  };
   const aggRiga = (campo, i, patch) => setDati(d => ({
     ...d,
     [campo]: d[campo].map((r, j) => j === i ? {
@@ -4212,7 +4239,41 @@ function ModuloAzienda({
       onClick: () => aggiungiVoceServizio("alloggi", "unita", nuovoAlloggio())
     }, /*#__PURE__*/React.createElement(Plus, {
       size: 15
-    }), " Aggiungi alloggio"), /*#__PURE__*/React.createElement("div", {
+    }), " Aggiungi alloggio"), aziendeConAlloggi.length > 0 && /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 8,
+        alignItems: "flex-end",
+        flexWrap: "wrap",
+        marginTop: 12,
+        paddingTop: 12,
+        borderTop: "1px dashed var(--bordo, #e2e2e2)"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "gc-campo",
+      style: {
+        maxWidth: 300,
+        marginBottom: 0
+      }
+    }, /*#__PURE__*/React.createElement("label", null, "Copia alloggi da un'altra azienda"), /*#__PURE__*/React.createElement("select", {
+      value: copiaAlloggiDaId,
+      onChange: e => setCopiaAlloggiDaId(e.target.value)
+    }, /*#__PURE__*/React.createElement("option", {
+      value: ""
+    }, "— scegli azienda —"), aziendeConAlloggi.map(a => /*#__PURE__*/React.createElement("option", {
+      key: a.id,
+      value: a.id
+    }, a.ragioneSociale, " · ", (a.servizi.alloggi.unita || []).length, " ", (a.servizi.alloggi.unita || []).length === 1 ? "alloggio" : "alloggi")))), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "gc-btn secondario piccolo",
+      disabled: !copiaAlloggiDaId,
+      onClick: () => {
+        copiaAlloggiDaAzienda(copiaAlloggiDaId);
+        setCopiaAlloggiDaId("");
+      }
+    }, /*#__PURE__*/React.createElement(Plus, {
+      size: 14
+    }), " Copia qui")), /*#__PURE__*/React.createElement("div", {
       className: "gc-campo",
       style: {
         marginTop: 10
@@ -14390,6 +14451,7 @@ function GestioneCollaboratori() {
   }, "Caricamento in corso…") : modulo === "aziende" ? vista.pagina === "modulo" ? /*#__PURE__*/React.createElement(ModuloAzienda, {
     iniziale: corrente || nuovaAzienda(),
     salvataggio: salvataggio,
+    aziende: aziende || [],
     onSalva: salvaAzienda,
     onAnnulla: () => setVista(corrente ? {
       pagina: "dettaglio",
