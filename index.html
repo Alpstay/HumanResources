@@ -474,6 +474,11 @@ html, body { margin: 0; padding: 0; }
 .gc-ripart-riga input { width: 80px; font-family: var(--dati); font-size: 13.5px; padding: 7px 9px; border: 1px solid var(--linea); border-radius: 8px; text-align: right; background: var(--bianco); }
 .gc-ripart-riga .u { font-size: 12px; color: var(--grigio); min-width: 46px; }
 .gc-ripart-riga .pct { font-family: var(--dati); font-size: 13px; font-weight: 600; color: var(--pino-scuro); min-width: 42px; text-align: right; }
+/* giorni liberi: pillole selezionabili */
+.gc-giorni-liberi { display: flex; flex-wrap: wrap; gap: 6px; }
+.gc-giorni-liberi .gg-pill { padding: 7px 14px; border: 1px solid var(--linea); border-radius: 999px; background: var(--bianco); color: var(--grigio); font-size: 13.5px; cursor: pointer; transition: all .12s; }
+.gc-giorni-liberi .gg-pill:hover { border-color: var(--pino); color: var(--pino-scuro); }
+.gc-giorni-liberi .gg-pill.on { background: var(--pino); border-color: var(--pino); color: #fff; font-weight: 600; }
 /* pannello riaddebito */
 .gc-riaddebito { border: 1px solid var(--pino); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; background: var(--bianco); }
 .gc-riaddebito .tit { display: flex; align-items: center; gap: 7px; font-family: var(--dati); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--pino-scuro); font-weight: 600; margin-bottom: 12px; }
@@ -5770,6 +5775,18 @@ const STATI_COLLAB = [{
 const nomeStato = c => (STATI_COLLAB.find(s => s.chiave === c) || {}).nome || c;
 const MOTIVI_CESSAZIONE = ["Dimissioni volontarie", "Dimissioni per giusta causa", "Licenziamento per giusta causa", "Licenziamento per giustificato motivo soggettivo", "Licenziamento per giustificato motivo oggettivo", "Risoluzione consensuale", "Scadenza contratto a termine", "Fine stagione", "Mancato superamento del periodo di prova", "Pensionamento", "Decesso"];
 const GIORNI_ESTESI = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
+/* giorni liberi del contratto: legge l'array nuovo (giorniLiberi) o il vecchio singolo (giornoLibero),
+   restituisce sempre un array di nomi giorno, ordinati come la settimana. */
+const giorniLiberiDi = co => {
+  if (!co) return [];
+  let arr = Array.isArray(co.giorniLiberi) ? co.giorniLiberi.slice() : [];
+  if (!arr.length && co.giornoLibero) arr = [co.giornoLibero];
+  return GIORNI_ESTESI.filter(g => arr.includes(g));
+};
+const giorniLiberiTesto = co => {
+  const a = giorniLiberiDi(co);
+  return a.length ? a.join(", ") : "";
+};
 const LIMITE_DOC_MB = 3;
 const bonusVuoti = () => Object.fromEntries(SERVIZI.map(s => [s.chiave, false]));
 const bonusConcessiVuoti = () => Object.fromEntries(SERVIZI.map(s => [s.chiave, {
@@ -5879,6 +5896,7 @@ const nuovoCollaboratore = () => ({
     dataFine: "",
     assegnazioni: [],
     giornoLibero: "",
+    giorniLiberi: [],
     ferieDiritto: "",
     bonus: bonusConcessiVuoti(),
     stipendioMensile: "",
@@ -6035,6 +6053,7 @@ const normalizzaCollab = c => {
         ...bonusConcessiVuoti(),
         ...((c.contratto || {}).bonus || {})
       },
+      giorniLiberi: giorniLiberiDi(c.contratto || {}),
       ripartizione: (c.contratto || {}).ripartizione || [],
       assegnazioni: ((c.contratto || {}).assegnazioni || []).map(a => ({
         mansione: "",
@@ -7072,7 +7091,7 @@ function propostaHtml(c, azienda) {
     const rep = a.descrizione && a.descrizione !== nome ? a.descrizione.replace(nome + " · ", "") : sede ? sede.tipo + " · " + [sede.indirizzo, sede.comune].filter(Boolean).join(", ") : "";
     return tabella(riga(assContratto.length > 1 ? "Mansione " + (i + 1) : "Mansione", nome) + riga("Reparto / sede", rep) + riga("Orario indicato", a.orario) + (t.length ? "<tr><th>Turni</th><td>" + t.map(x => E((x.nome ? x.nome + " " : "") + x.inizio + "–" + x.fine)).join("<br>") + "</td></tr>" : ""));
   }).join("") : "";
-  const condizioni = isCand ? tabella(riga("Inquadramento previsto", "Da definire in sede di contratto") + riga("Giorno libero preferito", ca.giornoLiberoPreferito) + riga("Ferie / disponibilità", ca.feriePreferite) + riga("Data colloquio", ca.dataColloquio ? dataIt(ca.dataColloquio) : "")) : tabella(riga("Tipo di contratto", co.tipoContratto) + riga("CCNL", co.ccnl) + riga("Livello", co.livello) + riga("Regime orario", regime + (co.oreSettimanali ? " · " + co.oreSettimanali + " h/settimana" : "")) + riga("Periodo di prova", co.periodoProva) + riga("Inizio rapporto", co.dataInizio ? dataIt(co.dataInizio) : "") + riga("Fine rapporto", co.dataFine ? dataIt(co.dataFine) : "") + riga("Giorno di riposo", co.giornoLibero) + riga("Ferie", co.ferieDiritto ? co.ferieDiritto + " giorni" : ""));
+  const condizioni = isCand ? tabella(riga("Inquadramento previsto", "Da definire in sede di contratto") + riga("Giorno libero preferito", ca.giornoLiberoPreferito) + riga("Ferie / disponibilità", ca.feriePreferite) + riga("Data colloquio", ca.dataColloquio ? dataIt(ca.dataColloquio) : "")) : tabella(riga("Tipo di contratto", co.tipoContratto) + riga("CCNL", co.ccnl) + riga("Livello", co.livello) + riga("Regime orario", regime + (co.oreSettimanali ? " · " + co.oreSettimanali + " h/settimana" : "")) + riga("Periodo di prova", co.periodoProva) + riga("Inizio rapporto", co.dataInizio ? dataIt(co.dataInizio) : "") + riga("Fine rapporto", co.dataFine ? dataIt(co.dataFine) : "") + riga(giorniLiberiDi(co).length > 1 ? "Giorni di riposo" : "Giorno di riposo", giorniLiberiTesto(co)) + riga("Ferie", co.ferieDiritto ? co.ferieDiritto + " giorni" : ""));
   const economia = isCand ? tabella(riga("Netto mensile proposto", ca.nettoMensile ? euro(ca.nettoMensile) : "") + riga("Mensilità aggiuntive", [ca.include && ca.include.tredicesima ? "13ª" : "", ca.include && ca.include.quattordicesima ? "14ª" : "", ca.include && ca.include.tfr ? "TFR" : "", ca.include && ca.include.ferie ? "ferie" : ""].filter(Boolean).join(", "))) : tabella(riga("Stipendio mensile lordo", co.stipendioMensile ? euro(co.stipendioMensile) : ""));
   const note = isCand ? ca.note : co.note;
   const oggi = dataIt(new Date().toISOString().slice(0, 10));
@@ -7116,29 +7135,30 @@ function verificaAssunzione(c, collaboratori) {
     tipo: "nota",
     testo: "Rapporto stagionale senza data di fine."
   });
-  if (!co.giornoLibero) problemi.push({
+  const liberi = giorniLiberiDi(co);
+  if (!liberi.length) problemi.push({
     tipo: "nota",
-    testo: "Giorno libero non impostato: verifica la turnazione settimanale."
+    testo: "Giorni liberi non impostati: verifica la turnazione settimanale."
   });
   const colleghi = collaboratori.filter(x => x.id !== c.id && x.stato === "assunto" && x.contratto.aziendaId === co.aziendaId);
-  if (co.giornoLibero) {
+  liberi.forEach(giorno => {
     assegn.forEach(a => {
-      const coprono = colleghi.filter(x => (x.contratto.assegnazioni || []).some(y => y.mansione === a.mansione) && x.contratto.giornoLibero !== co.giornoLibero);
+      const coprono = colleghi.filter(x => (x.contratto.assegnazioni || []).some(y => y.mansione === a.mansione) && !giorniLiberiDi(x.contratto).includes(giorno));
       if (coprono.length === 0) {
         problemi.push({
           tipo: "grave",
-          testo: "Nel giorno libero (" + co.giornoLibero + ") la mansione «" + a.mansione + "» resterebbe scoperta: nessun altro collaboratore la copre quel giorno."
+          testo: "Di " + giorno + " la mansione «" + a.mansione + "» resterebbe scoperta: nessun altro collaboratore la copre quel giorno."
         });
       }
-      const stessoLibero = colleghi.filter(x => x.contratto.giornoLibero === co.giornoLibero && (x.contratto.assegnazioni || []).some(y => y.mansione === a.mansione));
+      const stessoLibero = colleghi.filter(x => giorniLiberiDi(x.contratto).includes(giorno) && (x.contratto.assegnazioni || []).some(y => y.mansione === a.mansione));
       if (stessoLibero.length > 0) {
         problemi.push({
           tipo: "nota",
-          testo: "Anche " + stessoLibero.map(x => nomeCompleto(x)).join(", ") + " " + (stessoLibero.length > 1 ? "hanno" : "ha") + " il giorno libero di " + co.giornoLibero + " in «" + a.mansione + "»."
+          testo: "Anche " + stessoLibero.map(x => nomeCompleto(x)).join(", ") + " " + (stessoLibero.length > 1 ? "hanno" : "ha") + " il giorno libero di " + giorno + " in «" + a.mansione + "»."
         });
       }
     });
-  }
+  });
   return problemi;
 }
 function StoricoRetributivo({
@@ -7833,7 +7853,7 @@ function DettaglioCollaboratore({
     key: a.id
   }, /*#__PURE__*/React.createElement("b", null, a.mansione), a.orario ? " · " + a.orario : "", a.descrizione ? " — " + a.descrizione : "")), /*#__PURE__*/React.createElement("div", {
     className: "riga meta"
-  }, "Giorno libero: ", /*#__PURE__*/React.createElement("b", null, c.contratto.giornoLibero || "non impostato"), " · Rapporto: ", c.contratto.stagionalita === "annuale" ? "Annuale" : "Stagionale", c.contratto.dataInizio ? " · dal " + dataIt(c.contratto.dataInizio) : "")), assumi.problemi.length === 0 ? /*#__PURE__*/React.createElement("div", {
+  }, giorniLiberiDi(c.contratto).length > 1 ? "Giorni liberi" : "Giorno libero", ": ", /*#__PURE__*/React.createElement("b", null, giorniLiberiTesto(c.contratto) || "non impostato"), " · Rapporto: ", c.contratto.stagionalita === "annuale" ? "Annuale" : "Stagionale", c.contratto.dataInizio ? " · dal " + dataIt(c.contratto.dataInizio) : "")), assumi.problemi.length === 0 ? /*#__PURE__*/React.createElement("div", {
     className: "gc-assumi-ok"
   }, /*#__PURE__*/React.createElement(Check, {
     size: 16
@@ -7999,11 +8019,11 @@ function DettaglioContratto({
     className: "gc-voce"
   }, /*#__PURE__*/React.createElement("span", {
     className: "tipo"
-  }, "Periodo"), /*#__PURE__*/React.createElement("span", null, co.dataInizio ? dataIt(co.dataInizio) : "—", co.dataFine ? " → " + dataIt(co.dataFine) : co.stagionalita === "annuale" ? " → a tempo indeterminato" : "")), co.giornoLibero && /*#__PURE__*/React.createElement("div", {
+  }, "Periodo"), /*#__PURE__*/React.createElement("span", null, co.dataInizio ? dataIt(co.dataInizio) : "—", co.dataFine ? " → " + dataIt(co.dataFine) : co.stagionalita === "annuale" ? " → a tempo indeterminato" : "")), giorniLiberiDi(co).length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "gc-voce"
   }, /*#__PURE__*/React.createElement("span", {
     className: "tipo"
-  }, "Giorno libero"), /*#__PURE__*/React.createElement("span", null, co.giornoLibero)), co.ferieDiritto && /*#__PURE__*/React.createElement("div", {
+  }, giorniLiberiDi(co).length > 1 ? "Giorni liberi" : "Giorno libero"), /*#__PURE__*/React.createElement("span", null, giorniLiberiTesto(co))), co.ferieDiritto && /*#__PURE__*/React.createElement("div", {
     className: "gc-voce"
   }, /*#__PURE__*/React.createElement("span", {
     className: "tipo"
@@ -9137,18 +9157,30 @@ function ModuloContratto({
       dataFine: e.target.value
     })
   })), /*#__PURE__*/React.createElement("div", {
-    className: "gc-campo"
-  }, /*#__PURE__*/React.createElement("label", null, "Giorno libero"), /*#__PURE__*/React.createElement("select", {
-    value: co.giornoLibero,
-    onChange: e => agg({
-      giornoLibero: e.target.value
-    })
-  }, /*#__PURE__*/React.createElement("option", {
-    value: ""
-  }, "Da definire"), GIORNI_ESTESI.map(g => /*#__PURE__*/React.createElement("option", {
-    key: g,
-    value: g
-  }, g)))), /*#__PURE__*/React.createElement("div", {
+    className: "gc-campo largo"
+  }, /*#__PURE__*/React.createElement("label", null, "Giorni liberi ", (() => {
+    const n = giorniLiberiDi(co).length;
+    return n ? "(" + n + "/settimana)" : "(da definire)";
+  })()), /*#__PURE__*/React.createElement("div", {
+    className: "gc-giorni-liberi"
+  }, GIORNI_ESTESI.map(g => {
+    const sel = giorniLiberiDi(co);
+    const attivo = sel.includes(g);
+    return /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      key: g,
+      className: "gg-pill" + (attivo ? " on" : ""),
+      onClick: () => {
+        const nuovi = attivo ? sel.filter(x => x !== g) : [...sel, g];
+        agg({
+          giorniLiberi: GIORNI_ESTESI.filter(d => nuovi.includes(d)),
+          giornoLibero: ""
+        });
+      }
+    }, g);
+  })), /*#__PURE__*/React.createElement("span", {
+    className: "gc-aiuto"
+  }, "Clicca i giorni di riposo settimanale. Puoi sceglierne più di uno.")), /*#__PURE__*/React.createElement("div", {
     className: "gc-campo"
   }, /*#__PURE__*/React.createElement("label", null, "Ferie di diritto (giorni/anno)"), /*#__PURE__*/React.createElement("input", {
     type: "number",
@@ -9650,7 +9682,7 @@ const oreGiornaliere = (azienda, collab) => {
   if (co.oreSettimanali) {
     const op = azienda && azienda.operativo || {};
     const aperti = op.giorniApertura && op.giorniApertura.length ? op.giorniApertura.length : 6;
-    const lavorativi = Math.max(1, aperti - (co.giornoLibero ? 1 : 0));
+    const lavorativi = Math.max(1, aperti - giorniLiberiDi(co).length);
     return Math.round(Number(co.oreSettimanali) / lavorativi * 10) / 10;
   }
   const a = (co.assegnazioni || [])[0];
@@ -9841,7 +9873,7 @@ const cellaAuto = (azienda, collab, iso, collaboratori) => {
     motivo: ass.nota || ""
   };
   const idx = idxGiorno(iso);
-  if (co.giornoLibero && co.giornoLibero === GIORNI_ESTESI[idx]) return {
+  if (giorniLiberiDi(co).includes(GIORNI_ESTESI[idx])) return {
     stato: "riposo",
     ore: 0,
     motivo: ""
